@@ -1,0 +1,57 @@
+name: Verify Linux editor host capabilities
+on:
+  push:
+    branches: ['codex/linux-editor-compatibility']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install the official runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pkgs.dopame.ai/acdev/install.sh | sh -s -- --version 2.0.7 --no-modify-path
+          echo "$HOME/.acdev/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1 libgstreamer-plugins-base1.0-0 libpipewire-0.3-0t64
+      - name: Build an installable host verification fixture
+        working-directory: quality/host
+        run: |
+          set -euo pipefail
+          acdev --version
+          acdev check --platform linux --web-root web
+          acdev build . --web-root web --out package
+          test -x package/backend/host-worker.sh
+          acdev check package
+      - name: Exercise isolated frames, worker and persistent storage in two native launches
+        working-directory: quality/host
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ACDE_HEADLESS=1
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/crypto-runtime"
+          export XDG_DATA_HOME="$RUNNER_TEMP/crypto-data"
+          install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME"
+          for run in 1 2; do
+            acdev runtime app "$PWD/package" --seconds 10 --shot "$PWD/window-$run.png" --shot-after 5500 2>&1 | tee "native-$run.log"
+            grep -F 'EDITOR_REPLY null' "native-$run.log"
+            grep -F 'EDITOR_REPLY http://acde.local' "native-$run.log"
+            grep -F '"output":"saved sample text"' "native-$run.log"
+          done
+          grep -F '"previous":""' native-1.log
+          grep -F '"previous":"persisted"' native-2.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cryptpad-host-evidence
+          path: |
+            quality/host/native-*.log
+            quality/host/window-*.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,12 @@
+{
+  "type": "app",
+  "id": "cryptpad-host-contract",
+  "label": "CryptPad platform verification",
+  "entry": "index.html",
+  "backend": {
+    "entry": "server.ts",
+    "files": [
+      "host-worker.sh"
+    ]
+  }
+}

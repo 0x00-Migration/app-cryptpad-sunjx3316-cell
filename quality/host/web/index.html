@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Editor host verification</title><body>
+<h1>Editor host verification</h1><p id="state">Checking runtime</p>
+<script>
+window.addEventListener('message',e=>{if (e.data==='editor-ready')console.log('EDITOR_REPLY '+e.origin);});
+fetch('/api/check').then(r=>r.json()).then(data=>{
+ console.log('BACKEND_RESULT '+JSON.stringify(data));document.getElementById('state').textContent=JSON.stringify(data);
+}).catch(e=>console.log('BACKEND_FAILURE '+String(e)));
+</script><iframe title="Built-in resource viewer" src="inner.html"></iframe>
+<iframe title="Isolated resource viewer" sandbox="allow-scripts" src="inner.html"></iframe>
+</body></html>

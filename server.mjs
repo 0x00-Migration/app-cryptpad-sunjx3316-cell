@@ -52,7 +52,7 @@ function spawn() {
   };
   const base = info.packageRoot.replace(/[\\/]$/, '') + '/backend';
   const executable = new URL(info.os === 'windows' || info.os === 'win32' ? './workers/windows-x64/node.exe' : './workers/linux-x64/node', import.meta.url);
-  worker = spawnWorker(executable, [base + '/adapter/worker.mjs', base + '/runtime', info.dataDir, main, sandbox], events);
+  worker = spawnWorker(executable, [base + '/adapter/worker.mjs', base + '/payload', info.dataDir, main, sandbox, 'archive'], events);
   worker.exited.then(result => { console.info('CryptPad worker exited ' + result.code); fail(); }, fail);
   return { worker, ready };
 }

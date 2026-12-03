@@ -5,9 +5,11 @@ import path from 'node:path';
 import { startInstance } from './instance.mjs';
 import { upstreamRequest } from './http.mjs';
 import { createTransport } from './netflux.mjs';
+import { installRuntime } from './install.mjs';
 
 // acde spawns this executable as a package worker. Its stdout is exclusively IPC.
-const [assets, data, mainOrigin, sandboxOrigin] = process.argv.slice(2);
+const [source, data, mainOrigin, sandboxOrigin, mode] = process.argv.slice(2);
+const assets = mode === 'archive' ? await installRuntime(source, data) : source;
 const config = fileURLToPath(new URL('config.cjs', import.meta.url));
 const service = await startInstance({ assets, data: path.resolve(data), config, mainOrigin, sandboxOrigin });
 const transport = createTransport({ assets, endpoint: service.ws, mainOrigin });

@@ -1,6 +1,7 @@
 node_modules/
 .acde/
 runtime/
+payload/
 workers/
 .downloads/
 .cp-build-*/

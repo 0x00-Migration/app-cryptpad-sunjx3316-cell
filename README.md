@@ -20,7 +20,8 @@ Linux x86-64 为目标平台。构建机需要 Git、curl、Python 3.12、Node.j
 git submodule update --init --depth 1
 bun install --frozen-lockfile
 python3 tools/prepare.py --target linux
-node --test tests/upstream.test.mjs
+python3 tools/pack-runtime.py
+node --test tests/*.test.mjs
 acdev check --platform linux --web-root web
 acdev build --web-root web --out .acde
 acdev check .acde

@@ -8,7 +8,7 @@
   "framework": "none",
   "backend": {
     "entry": "server.mjs",
-    "files": ["adapter", "runtime", "workers"]
+    "files": ["adapter", "payload", "workers"]
   },
   "capabilities": {}
 }

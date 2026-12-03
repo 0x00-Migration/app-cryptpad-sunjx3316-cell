@@ -5,6 +5,7 @@ import { access, chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { connect } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 function canConnect(endpoint) {
@@ -20,7 +21,7 @@ export async function startInstance({ assets, config, data, mainOrigin, sandboxO
     throw Error('The edit sandbox must have its own origin');
   }
   const windows = process.platform === 'win32';
-  const executable = path.join(assets, '..', 'workers', windows ? 'windows-x64' : 'linux-x64', windows ? 'node.exe' : 'node');
+  const executable = fileURLToPath(new URL(windows ? '../workers/windows-x64/node.exe' : '../workers/linux-x64/node', import.meta.url));
   const service = path.join(assets, 'cryptpad');
   await access(executable);
   await access(path.join(service, 'server.js'));

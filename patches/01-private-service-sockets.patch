@@ -1,0 +1,26 @@
+diff --git a/server.js b/server.js
+--- a/server.js
++++ b/server.js
+@@ -101,7 +101,8 @@
+         process.exit(1);
+     }
+     Env.httpServer = Http.createServer(app);
+-    Env.httpServer.listen(Env.websocketPort, Env.httpAddress, w(function () {
++    var binding = process.env.CRYPTPAD_WS_PIPE ? { path: process.env.CRYPTPAD_WS_PIPE } : { port: Env.websocketPort, host: Env.httpAddress };
++    Env.httpServer.listen(binding, w(function () {
+         Env.Log.info('WEBSOCKET_LISTENING', {
+             port: Env.websocketPort,
+         });
+diff --git a/lib/http-worker.js b/lib/http-worker.js
+--- a/lib/http-worker.js
++++ b/lib/http-worker.js
+@@ -863,7 +863,8 @@
+ var server = Http.createServer(app);
+ 
+ nThen(function (w) {
+-    server.listen(Env.httpPort, Env.httpAddress, w());
++    var binding = process.env.CRYPTPAD_HTTP_PIPE ? { path: process.env.CRYPTPAD_HTTP_PIPE, exclusive: true } : { port: Env.httpPort, host: Env.httpAddress };
++    server.listen(binding, w());
+     if (Env.httpSafePort) {
+         let safeServer = Http.createServer(app);
+         safeServer.listen(Env.httpSafePort, Env.httpAddress, w());

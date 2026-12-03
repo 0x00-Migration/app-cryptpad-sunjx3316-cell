@@ -29,7 +29,8 @@ try {
       if (result) return result;
       await delay(200);
     } while (Date.now() < end);
-    throw Error('Timed out at ' + label + '; failed scripts/styles: ' + JSON.stringify(view.failedAssets()) +
+    throw Error('Timed out at ' + label + '; diagnostics: ' + JSON.stringify(view.diagnostics()) +
+      '; failed scripts/styles: ' + JSON.stringify(view.failedAssets()) +
       '; visible controls: ' + controls.map(c => c.role + ' ' + c.name).slice(0, 20).join(', '));
   }
   const fields = await until(controls => {
@@ -44,7 +45,7 @@ try {
     await view.focus(fields[i].id);
     await view.text(text);
   }
-  const button = await until(cs => cs.findLast(c => c.role === 'button' && /register|sign up|注册/i.test(c.name)), 'registration button');
+  const button = await until(cs => cs.find(c => c.role === 'button' && c.controlId === 'register'), 'registration button');
   await view.activate(button.id);
   if (process.argv[3]) await writeFile(process.argv[3], await view.image());
   console.log('Submitted original registration form');

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startBrowserService } from './browser-service.mjs';
-import { startChromium } from './chromium.mjs';
+import { localLaunch, startChromium } from './chromium.mjs';
 import { installRuntime } from './install.mjs';
 
 const [payload, data] = process.argv.slice(2);
@@ -13,19 +13,21 @@ const root = path.dirname(payload);
 const config = fileURLToPath(new URL('config.cjs', import.meta.url));
 const service = await startBrowserService({ assets, data, config });
 const executable = process.platform === 'win32' ? 'windows-x64/chromium/chrome.exe' : 'linux-x64/chromium/chrome';
+const options = { executable: path.join(root, 'workers', executable), profile: path.join(data, 'browser-profile'), ...service };
 let browser;
-try {
-  browser = await startChromium({ executable: path.join(root, 'workers', executable),
-    profile: path.join(data, 'browser-profile'), ...service });
-} catch (error) { await service.close(); throw error; }
 
 const windows = new Map();
 const input = createInterface({ input: process.stdin, terminal: false });
 function send(message) { process.stdout.write(JSON.stringify(message) + '\n'); }
 async function dispatch({ action, token, input }) {
+  if (action === 'embed') {
+    if (process.platform !== 'linux') throw Error('native embed needs Dopame OS');
+    return localLaunch(options, true);
+  }
   if (action === 'open') {
     if (windows.size >= 16) throw Error('window limit');
-    const view = await browser.window({ width: input.width, height: input.height, page: input.page, ticket: input.ticket });
+    if (!browser) browser = startChromium(options).catch(error => { browser = undefined; throw error; });
+    const view = await (await browser).window({ width: input.width, height: input.height, page: input.page, ticket: input.ticket });
     const key = randomBytes(32).toString('base64url');
     windows.set(key, view);
     return { token: key };
@@ -57,7 +59,7 @@ let closing = false;
 async function close() {
   if (closing) return;
   closing = true;
-  await browser.stop();
+  if (browser) await (await browser).stop();
   await service.close();
 }
 input.once('close', close);

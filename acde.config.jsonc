@@ -12,5 +12,5 @@
     "entry": "adapter/view-backend.mjs",
     "files": ["adapter", "payload", "workers"]
   },
-  "capabilities": { "open": ["cryptpad"] }
+  "capabilities": { "open": ["cryptpad"], "slots": true }
 }

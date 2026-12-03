@@ -1,5 +1,6 @@
 import { open } from 'acde:open';
 import { window as self } from 'acde:window';
+import launch from 'acde:launch';
 
 const $ = selector => document.querySelector(selector);
 const screen = $('#screen'), keyboard = $('#keyboard'), main = $('main'), panel = $('#panel'), status = $('#status');
@@ -27,7 +28,7 @@ function input(action, value) {
   return order;
 }
 async function openChild(ticket) {
-  try { await open('cryptpad', { kind: 'open-document', ticket }); }
+  try { await open('cryptpad', { kind: 'open-document', ticket }, { newWindow: true }); }
   catch { await start(ticket); }
 }
 async function frame() {
@@ -47,6 +48,15 @@ async function pump() { await frame(); timer = setTimeout(pump, Date.now() < act
 async function start(ticket) {
   const n = ++requesting, old = token;
   if (old) { token = undefined; await call('close', {}, old).catch(() => {}); }
+  if (!ticket) {
+    try {
+      const { argv, env } = await call('embed');
+      await launch.embed(argv, { env });
+      status.textContent = 'CryptPad 已在当前窗口打开。';
+      console.info('CryptPad native embedded browser opened');
+      return;
+    } catch { /* The desktop-development host has no native-embedding slot. */ }
+  }
   const size = dimensions();
   const opened = await call('open', { ...size, ticket });
   if (n !== requesting) { await call('close', {}, opened.token); return; }

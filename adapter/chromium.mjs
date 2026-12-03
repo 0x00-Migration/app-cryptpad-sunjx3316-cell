@@ -5,10 +5,10 @@ import { mkdir, stat } from 'node:fs/promises';
 
 // Chromium's debugging channel is an inherited child-process pipe. No debugging
 // TCP listener exists and the caller never receives the protocol connection.
-export async function startChromium({ executable, profile, origins, proxyPort }) {
+export async function localLaunch({ executable, profile, origins, proxyPort }, embedded) {
   await mkdir(profile, { recursive: true, mode: 0o700 });
   const hosts = origins.map(origin => new URL(origin).host);
-  const env = { ...process.env };
+  const env = {};
   // Some Linux distributions restrict unprivileged user namespaces and supply
   // a separately installed, root-owned Chromium sandbox helper instead.
   if (process.platform === 'linux' && !env.CHROME_DEVEL_SANDBOX) {
@@ -20,14 +20,20 @@ export async function startChromium({ executable, profile, origins, proxyPort })
       }
     }
   }
-  const child = spawn(executable, [
-    '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
+  return { argv: [executable, ...(embedded ? ['--ozone-platform=wayland', '--new-window'] : ['--headless=new', '--remote-debugging-pipe']),
+    '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
     ...(process.platform === 'win32' ? ['--disable-gpu'] : []),
     '--disable-breakpad', '--lang=zh-CN', '--proxy-server=http://127.0.0.1:' + proxyPort,
-    '--proxy-bypass-list=<-loopback>;' + hosts.join(';'), '--user-data-dir=' + profile, 'about:blank',
-  ], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+    '--proxy-bypass-list=<-loopback>;' + hosts.join(';'), '--user-data-dir=' + profile,
+    embedded ? '--app=' + origins[0] + '/' : 'about:blank'], env };
+}
+export async function startChromium(options) {
+  const { origins } = options;
+  const { argv, env } = await localLaunch(options, false);
+  const child = spawn(argv[0], argv.slice(1), { env: { ...process.env, ...env }, windowsHide: true,
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   child.stderr.on('data', bytes => {
     // No URLs, user-profile paths, document fragments, or page contents in logs.
     if (/No usable sandbox|Failed to move to new namespace|SUID sandbox helper/.test(bytes.toString())) {
@@ -36,6 +42,7 @@ export async function startChromium({ executable, profile, origins, proxyPort })
   });
   const stopped = once(child, 'close');
   const pending = new Map(), failures = new Map(), traffic = new Map();
+  const diagnostic = new Set();
   let sequence = 0, parts = [];
   const writer = child.stdio[3];
   const reader = child.stdio[4];
@@ -58,6 +65,24 @@ export async function startChromium({ executable, profile, origins, proxyPort })
       if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) {
         const asset = new URL(message.params.response.url).pathname.split('/').pop();
         if (/^[A-Za-z0-9_.-]+\.(js|css|less)$/.test(asset)) failures.set(asset, message.params.response.status);
+      }
+      if (message.method === 'Runtime.exceptionThrown' || (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error')) {
+        const detail = message.params.exceptionDetails || message.params;
+        const frame = detail.stackTrace?.callFrames?.[0];
+        const name = frame?.url?.split('?')[0].split('/').pop() || 'script';
+        if (/^[A-Za-z0-9_.-]+$/.test(name)) diagnostic.add(name + ' line ' + (1 + (frame?.lineNumber ?? 0)));
+      }
+      if (message.method === 'Network.loadingFinished') {
+        const activity = traffic.get(message.sessionId);
+        if (activity?.important.get(message.params.requestId)) {
+          diagnostic.add('loaded ' + activity.important.get(message.params.requestId));
+          activity.important.delete(message.params.requestId);
+        }
+      } else if (message.method === 'Network.requestWillBeSent') {
+        const route = new URL(message.params.request.url).pathname;
+        if (['/register/main.js', '/customize/template.js', '/common/cryptpad-common.js'].includes(route)) {
+          traffic.get(message.sessionId)?.important.set(message.params.requestId, route);
+        }
       }
       const reply = pending.get(message.id);
       if (!reply) continue;
@@ -105,10 +130,11 @@ export async function startChromium({ executable, profile, origins, proxyPort })
       } else if (!routes.has(page)) throw Error('Unknown initial page');
       const targetId = existing || (await command('Target.createTarget', { url: 'about:blank' })).targetId;
       const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
-      const activity = { last: Date.now(), pending: new Set() };
+      const activity = { last: Date.now(), pending: new Set(), important: new Map() };
       traffic.set(sessionId, activity);
       const send = (method, params) => command(method, params, sessionId);
       await send('Network.enable');
+      await send('Runtime.enable');
       await send('Page.bringToFront');
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       if (!existing) await send('Page.navigate', { url: initial });
@@ -116,6 +142,7 @@ export async function startChromium({ executable, profile, origins, proxyPort })
       const handedOff = new Set();
       return {
         failedAssets() { return Array.from(failures); },
+        diagnostics() { return Array.from(diagnostic); },
         settled() { return !activity.pending.size && Date.now() - activity.last > 600; },
         async popup() {
           const { targetInfos } = await command('Target.getTargets');
@@ -167,7 +194,14 @@ export async function startChromium({ executable, profile, origins, proxyPort })
           const available = nodes.filter(n => !n.ignored && n.backendDOMNodeId &&
             ['button', 'link', 'textbox', 'checkbox', 'radio', 'combobox'].includes(n.role?.value));
           controls = new Map(available.map(n => [n.nodeId, { node: n.backendDOMNodeId, role: n.role.value }]));
-          return available.map(n => ({ id: n.nodeId, role: n.role.value, name: n.name?.value || '' }));
+          return Promise.all(available.map(async n => {
+            const { node } = await send('DOM.describeNode', { backendNodeId: n.backendDOMNodeId });
+            const attributes = new Map();
+            for (let i = 0; i < node.attributes?.length; i += 2) attributes.set(node.attributes[i], node.attributes[i + 1]);
+            return { id: n.nodeId, role: n.role.value,
+              name: n.name?.value || attributes.get('aria-label') || attributes.get('placeholder') || '',
+              tag: node.localName || '', controlId: attributes.get('id') || '' };
+          }));
         },
         async focus(id) {
           const backendNodeId = controls.get(id)?.node;

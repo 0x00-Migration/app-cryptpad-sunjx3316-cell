@@ -38,7 +38,10 @@ input.on('line', line => {
     if (message?.id !== undefined) send({ op: 'error', id: message.id });
   }
 });
+let closing = false;
 const close = async () => {
+  if (closing) return;
+  closing = true;
   input.close();
   for (const req of requests.values()) req.destroy();
   await service.stop();
@@ -46,5 +49,5 @@ const close = async () => {
 };
 input.once('close', close);
 process.once('SIGTERM', close);
-service.stopped.then(() => process.exit(1));
+service.stopped.then(() => { if (!closing) process.exit(1); });
 send({ op: 'ready' });

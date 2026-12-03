@@ -31,8 +31,8 @@ test('packaged CryptPad serves separate origins, installed editors, and a workin
     const WebSocket = deps('ws');
     const socket = new WebSocket(main.replace('http:', 'ws:') + '/cryptpad_websocket', { origin: main });
     try {
-      await once(socket, 'open', { signal: AbortSignal.timeout(10000) });
-      const [first] = await once(socket, 'message', { signal: AbortSignal.timeout(10000) });
+      const [, [first]] = await Promise.all(['open', 'message'].map(event =>
+        once(socket, event, { signal: AbortSignal.timeout(10000) })));
       const introduction = JSON.parse(first.toString());
       assert.ok(introduction.includes('IDENT'), 'expected a Netflux session handshake');
     } finally { socket.terminate(); }

@@ -14,6 +14,12 @@ import { requestOrigin } from '../adapter/origins.mjs';
 import { preview } from '../tools/preview.mjs';
 
 const deps = createRequire(new URL('../runtime/cryptpad/package.json', import.meta.url));
+function stage(label, task, ms = 10000) {
+  let timer;
+  return Promise.race([task, new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Error('Timed out at ' + label)), ms);
+  })]).finally(() => clearTimeout(timer));
+}
 test('native loopback and standard-scheme requests retain distinct logical authorities', () => {
   const make = headers => new Request('http://localhost:3000/test', { headers });
   assert.equal(requestOrigin(make({ host: 'localhost:3000' })), 'http://acde.local');
@@ -88,9 +94,9 @@ test('two real Netflux clients exchange upstream-encrypted edits over the packag
   const headers = { host: 'acde.local', origin: 'http://acde.local', 'x-cryptpad-transport': '1' };
   const netflux = deps('netflux-websocket');
   try {
-    await ready.promise;
+    await stage('private service startup', ready.promise, 20000);
     for (const denied of [{ origin: 'null' }, { host: 'localhost:3181' }, { 'x-cryptpad-transport': '' }]) {
-      assert.equal((await call({ ...headers, ...denied }, { action: 'open' })).status, 403);
+      assert.equal((await stage('reject untrusted sender', call({ ...headers, ...denied }, { action: 'open' }))).status, 403);
     }
     assert.equal((await call(headers, { action: 'receive', ack: 0 })).status, 401);
     const factory = url => openCryptPadSocket(url, async (resource, init) => {
@@ -98,9 +104,10 @@ test('two real Netflux clients exchange upstream-encrypted edits over the packag
       const { status, ...payload } = await call({ ...headers, ...init.headers }, JSON.parse(init.body));
       return Response.json(payload, { status });
     });
-    for (let n = 0; n < 2; n++) clients.push(await netflux.connect('ws://acde.local/cryptpad_websocket', factory));
+    for (let n = 0; n < 2; n++) clients.push(await stage('Netflux identification ' + n,
+      netflux.connect('ws://acde.local/cryptpad_websocket', factory)));
     const channel = randomBytes(16).toString('hex');
-    const [a, b] = await Promise.all(clients.map(client => client.join(channel)));
+    const [a, b] = await stage('two channel memberships', Promise.all(clients.map(client => client.join(channel))));
     const crypto = deps('chainpad-crypto');
     const keys = crypto.createEditCryptor2();
     const editor = crypto.createEncryptor(keys);
@@ -109,13 +116,14 @@ test('two real Netflux clients exchange upstream-encrypted edits over the packag
       const received = new Promise(resolve => to.on('message', resolve));
       const encrypted = editor.encrypt(edit);
       assert.ok(!encrypted.includes(edit));
-      await from.bcast(encrypted);
-      assert.equal(reader.decrypt(await received, keys.validateKey), edit);
+      await stage('signed broadcast acknowledgement', from.bcast(encrypted));
+      assert.equal(reader.decrypt(await stage('peer receives signed edit', received), keys.validateKey), edit);
     }
   } finally {
     clients.forEach(client => client.disconnect());
     worker.stdin.end();
-    await end;
+    try { await stage('worker shutdown', end, 5000); }
+    catch { worker.kill('SIGKILL'); await end; }
     await rm(data, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   }
 });

@@ -36,7 +36,7 @@ jobs:
       - name: Prepare pinned CryptPad, OnlyOffice and Linux Node worker
         run: python3 tools/prepare.py --target linux
       - name: Exercise the packaged upstream HTTP and Netflux services
-        run: node --test tests/upstream.test.mjs
+        run: workers/linux-x64/node --test tests/upstream.test.mjs
       - run: acdev check --platform linux --web-root web
       - run: acdev build --web-root web --out .acde
       - run: acdev check .acde

@@ -22,7 +22,7 @@ jobs:
       - name: Retrieve a verified Dopame OS disk image
         run: |
           df -h "$HOME"
-          acdev vm fetch --qcow2
+          acdev vm fetch
       - name: Boot and inspect the actual guest
         shell: bash
         run: |

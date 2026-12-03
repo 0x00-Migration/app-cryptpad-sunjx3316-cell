@@ -9,7 +9,7 @@ async function nativeRoundTrip(){
 export default {async fetch(req:Request){
   const url = new URL(req.url);
   if (url.pathname === '/api/source' || url.pathname === '/api/frame') {
-    console.log('FRAME_BACKEND ' + req.url);
+    console.log('FRAME_BACKEND ' + JSON.stringify({url:req.url, host:req.headers.get('host'), scheme:req.headers.get('acde-scheme')}));
     const headers = {'access-control-allow-origin': 'http://acde.local', 'content-type': 'text/plain'};
     if (url.pathname === '/api/source') return new Response(url.origin, {headers});
     headers['content-type'] = 'text/html; charset=utf-8';

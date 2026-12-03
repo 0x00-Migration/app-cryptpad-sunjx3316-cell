@@ -62,6 +62,31 @@ jobs:
           done
           grep -F '"previous":""' native-1.log
           grep -F '"previous":"persisted"' native-2.log
+      - name: Open two distinct windows and verify their in-memory backend is shared
+        working-directory: quality/two-windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ACDE_HEADLESS=1
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/editor-two-windows-runtime"
+          export XDG_DATA_HOME="$RUNNER_TEMP/editor-two-windows-data"
+          target="$XDG_DATA_HOME/acde/packages/cryptpad-window-check"
+          install -d -m 0700 "$XDG_RUNTIME_DIR" "$target"
+          cp -R backend desktop web package.json "$target/"
+          acdev runtime desktop editor-desktop-check --seconds 18 2>&1 | tee window-pair.log
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          lines = Path('window-pair.log').read_text().splitlines()
+          def records(tag):
+              return [json.loads(line.split(tag, 1)[1]) for line in lines if tag in line]
+          pair, = records('DESKTOP_WINDOW_PAIR ')
+          ids = {str(pair[side]['window']) for side in ['first', 'second']}
+          assert len(ids) == 2, "The desktop reused one window"
+          verified = [item for item in records('WINDOW_BACKEND ') if set(item['windows']) == ids]
+          assert {str(item['window']) for item in verified} == ids, "Both real windows must see both IDs"
+          assert len({item['startup'] for item in verified}) == 1, "Backend restarted or used separate memory"
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -69,5 +94,6 @@ jobs:
           path: |
             quality/host/native-*.log
             quality/host/window-*.png
+            quality/two-windows/window-pair.log
           if-no-files-found: ignore
           retention-days: 7

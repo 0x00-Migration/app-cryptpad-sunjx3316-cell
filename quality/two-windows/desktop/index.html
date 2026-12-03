@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Window test desktop</title>
+<main>Opening test editors</main><script type="module">
+import {open} from 'acde:open'
+try {
+  const first = await open('cryptpad-window-check', {kind:'peer'})
+  const second = await open('cryptpad-window-check', {kind:'peer'}, {newWindow:true})
+  console.log('DESKTOP_WINDOW_PAIR ' + JSON.stringify({first, second}))
+} catch (error) {console.log('DESKTOP_WINDOW_ERROR ' + String(error))}
+</script>

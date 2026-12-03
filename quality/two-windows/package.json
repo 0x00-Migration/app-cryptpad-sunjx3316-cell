@@ -1,0 +1,22 @@
+{
+  "name": "cryptpad-window-check",
+  "acde": {
+    "apiLevel": 1,
+    "desktops": [{"id":"editor-desktop-check", "name":"Window test desktop", "entry":"desktop/index.html"}],
+    "apps": [{
+      "id": "cryptpad-window-check",
+      "label": "Editor window contract",
+      "icon": "application-x-executable",
+      "entry": "/app/cryptpad-window-check/index.html",
+      "multiple": true,
+      "requests": ["peer"],
+      "capabilities": {"open": ["cryptpad-window-check"]},
+      "backend": {"entry": "/app/cryptpad-window-check/backend/server.mjs", "lifetime": "app"}
+    }],
+    "assets": {
+      "/app/cryptpad-window-check/backend/": ["backend"],
+      "/app/cryptpad-window-check/": ["web"],
+      "/desktop/editor-desktop-check/": ["desktop"]
+    }
+  }
+}

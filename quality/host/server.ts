@@ -7,7 +7,16 @@ async function nativeRoundTrip(){
   const result=await worker.exited;return {output:output.trim(),code:result.code};
 }
 export default {async fetch(req:Request){
-  if(new URL(req.url).pathname!=='/api/check')return new Response('not found',{status:404});
+  const url = new URL(req.url);
+  if (url.pathname === '/api/source' || url.pathname === '/api/frame') {
+    console.log('FRAME_BACKEND ' + req.url);
+    const headers = {'access-control-allow-origin': 'http://acde.local', 'content-type': 'text/plain'};
+    if (url.pathname === '/api/source') return new Response(url.origin, {headers});
+    headers['content-type'] = 'text/html; charset=utf-8';
+    const inner = "<!doctype html><meta charset=utf-8><script>let canReadParent;try{canReadParent=!!parent.document.body;}catch{canReadParent=false;} parent.postMessage({kind:'origin-control', location:location.origin,canReadParent},'http://acde.local');</script>";
+    return new Response(inner, {headers});
+  }
+  if(url.pathname!=='/api/check')return new Response('not found',{status:404});
   try {
     const listing=await data.list();const marker='previous-run.txt';
     const previous=listing.includes(marker)?decoder.decode(await data.readFile(marker)):'';

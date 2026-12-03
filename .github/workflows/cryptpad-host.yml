@@ -26,6 +26,15 @@ jobs:
           set -euo pipefail
           mkdir -p workers/linux-x64
           cc -O2 -Wall -Wextra -Werror host-worker.c -o workers/linux-x64/host-check
+          mkdir -p web/vendor
+          curl -fsSL https://registry.npmjs.org/requirejs/-/requirejs-2.3.7.tgz | tar -xzO package/require.js > web/vendor/require.js
+          curl -fsSL https://registry.npmjs.org/tweetnacl/-/tweetnacl-1.0.3.tgz | tar -xzO package/nacl-fast.min.js > web/vendor/nacl.js
+          curl -fsSL https://registry.npmjs.org/jquery/-/jquery-3.6.0.tgz | tar -xzO package/dist/jquery.min.js > web/vendor/jquery.js
+          sha256sum -c <<'CHECKSUMS'
+          8215b90000b571bd241d28512c83f59855cecc3158db94b79b2d974c9923b5d2  web/vendor/require.js
+          3ec535c004aeeb225785d8e93fb33bf99f52e399bd7dfc01969b5629baea5131  web/vendor/nacl.js
+          ff1523fb7389539c84c65aba19260648793bb4f5e29329d2ee8804bc37a3fe6e  web/vendor/jquery.js
+          CHECKSUMS
           acdev --version
           acdev check --platform linux --web-root web
           acdev build . --web-root web --out package
@@ -41,7 +50,7 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/crypto-data"
           install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME"
           for run in 1 2; do
-            acdev runtime app "$PWD/package" --seconds 10 --shot "$PWD/window-$run.png" --shot-after 5500 2>&1 | tee "native-$run.log"
+            acdev runtime app "$PWD/package" --seconds 16 --shot "$PWD/window-$run.png" --shot-after 5500 2>&1 | tee "native-$run.log"
             grep -F 'EDITOR_REPLY null' "native-$run.log"
             grep -F 'EDITOR_REPLY http://acde.local' "native-$run.log"
             grep -F '"output":"saved sample text"' "native-$run.log"

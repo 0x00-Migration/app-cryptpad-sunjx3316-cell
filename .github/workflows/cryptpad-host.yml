@@ -24,10 +24,12 @@ jobs:
         working-directory: quality/host
         run: |
           set -euo pipefail
+          mkdir -p workers/linux-x64
+          cc -O2 -Wall -Wextra -Werror host-worker.c -o workers/linux-x64/host-check
           acdev --version
           acdev check --platform linux --web-root web
           acdev build . --web-root web --out package
-          test -x package/backend/host-worker.sh
+          test -x package/backend/workers/linux-x64/host-check
           acdev check package
       - name: Exercise isolated frames, worker and persistent storage in two native launches
         working-directory: quality/host

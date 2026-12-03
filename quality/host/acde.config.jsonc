@@ -6,7 +6,7 @@
   "backend": {
     "entry": "server.ts",
     "files": [
-      "host-worker.sh"
+      "workers/linux-x64/host-check"
     ]
   }
 }

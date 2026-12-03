@@ -2,7 +2,7 @@ import {data,spawnWorker} from 'acde:backend';
 const encoder=new TextEncoder(), decoder=new TextDecoder();
 async function nativeRoundTrip(){
   let output='';
-  const worker=spawnWorker(new URL('./host-worker.sh',import.meta.url),[],{stdout: bytes=>{output+=decoder.decode(bytes,{stream:true});},stderr: bytes=>{console.error('Worker:',decoder.decode(bytes));}});
+  const worker=spawnWorker(new URL('./workers/linux-x64/host-check',import.meta.url),[],{stdout: bytes=>{output+=decoder.decode(bytes,{stream:true});},stderr: bytes=>{console.error('Worker:',decoder.decode(bytes));}});
   await worker.write(encoder.encode('sample text\n')); await worker.closeStdin();
   const result=await worker.exited;return {output:output.trim(),code:result.code};
 }

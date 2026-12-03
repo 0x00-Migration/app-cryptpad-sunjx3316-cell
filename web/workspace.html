@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CryptPad</title>
+  <link rel="stylesheet" href="./workspace.css">
+</head>
+<body>
+  <nav aria-label="CryptPad 窗口">
+    <strong>CryptPad</strong>
+    <button id="duplicate" disabled>在新窗口打开</button>
+    <button id="controls" aria-expanded="false" disabled>页面控件</button>
+  </nav>
+  <main aria-label="本地 CryptPad 编辑器">
+    <div id="status" role="status">正在启动本地加密工作区…</div>
+    <img id="screen" draggable="false" alt="CryptPad 工作区">
+    <textarea id="keyboard" aria-label="向当前 CryptPad 控件输入文字" autocomplete="off" spellcheck="false"></textarea>
+    <aside id="panel" aria-label="原版页面控件" hidden></aside>
+  </main>
+  <script type="module" src="./workspace.mjs"></script>
+</body>
+</html>

@@ -4,6 +4,10 @@
 
 ## 上游和许可证
 
+此实验分支还在验证随包 Chromium 的本地工作区。Windows 的渲染原型已通过 Chromium 的进程管道，接受真实的中文注册输入并打开原版云盘。Dopame 原生静态 iframe 的内容安全策略检查与上游要求不兼容，因此工作区使用独立的 Chromium 进程和两个仅本机可达的来源。原生窗口中的编辑器显示、键鼠、输入法、辅助功能以及跨窗口操作都需要单独验收。
+
+随包 Linux Chromium 固定为上游快照位置 `1761093`，源提交 `73859eb3073cb22e02974474a1e5153882180404`。构建核验浏览器 ZIP 的 SHA-256，保留 Chromium 的许可证和内置第三方鸣谢。本地浏览器以当前用户权限和默认安全沙箱启动。渲染数据与输入只在安装包后端和浏览器进程之间传递。[Chromium 源提交](https://chromium.googlesource.com/chromium/src/+/73859eb3073cb22e02974474a1e5153882180404)
+
 上游为 CryptPad 2026.5.1，固定提交 `3b3bb6b28d570f747e03920d720fef152b8d26d4`，以 Git 子模块保存。适配层和上游 CryptPad 使用 AGPL-3.0-or-later。上游许可证全文见 [LICENSE](LICENSE)，各组件的原始许可证随包保留。[上游发行版](https://github.com/cryptpad/cryptpad/releases/tag/2026.5.1)
 
 ## 服务与数据
@@ -21,6 +25,7 @@ git submodule update --init --depth 1
 bun install --frozen-lockfile
 python3 tools/prepare.py --target linux
 python3 tools/pack-runtime.py
+python3 tools/prepare-renderer.py
 node --test tests/*.test.mjs
 acdev check --platform linux --web-root web
 acdev build --web-root web --out .acde

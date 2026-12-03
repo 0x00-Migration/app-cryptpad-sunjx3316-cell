@@ -4,11 +4,13 @@
   "id": "cryptpad",
   "label": "CryptPad",
   "icon": "accessories-text-editor",
-  "entry": "cryptpad-start.html",
+  "entry": "workspace.html",
+  "multiple": true,
+  "requests": ["open-document"],
   "framework": "none",
   "backend": {
-    "entry": "server.mjs",
+    "entry": "adapter/view-backend.mjs",
     "files": ["adapter", "payload", "workers"]
   },
-  "capabilities": {}
+  "capabilities": { "open": ["cryptpad"] }
 }

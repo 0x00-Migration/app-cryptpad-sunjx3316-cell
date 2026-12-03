@@ -37,14 +37,20 @@ jobs:
         run: python3 tools/prepare.py --target linux
       - name: Preserve nested modules and hidden editor files in the installation payload
         run: python3 tools/pack-runtime.py
+      - name: Fetch and verify the pinned open-source local Chromium renderer
+        run: python3 tools/prepare-renderer.py
       - name: Exercise the packaged upstream HTTP and Netflux services
         run: workers/linux-x64/node --test tests/*.test.mjs
       - run: acdev check --platform linux --web-root web
       - run: acdev build --web-root web --out .acde
-      - run: acdev check .acde
+      - id: checked
+        run: acdev check .acde
       - name: Verify the installed payload and real service in two independent launches
         run: workers/linux-x64/node tools/check-package.mjs .acde
+      - name: Exercise real Chinese registration and the isolated CryptDrive inside the sandboxed renderer
+        run: workers/linux-x64/node tools/check-renderer.mjs "$PWD/workers/linux-x64/chromium/chrome"
       - name: Start the assembled application in the native Linux runtime
+        if: "!cancelled() && steps.checked.outcome == 'success'"
         shell: bash
         run: |
           set -euo pipefail
@@ -53,7 +59,7 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/cryptpad-data"
           install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME"
           acdev runtime app "$PWD/.acde" --seconds 75 --shot "$PWD/cryptpad-start.png" --shot-after 65000 2>&1 | tee cryptpad-start.log
-          grep -F 'CryptPad upstream configuration ready' cryptpad-start.log
+          grep -F 'CryptPad original browser frame displayed' cryptpad-start.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

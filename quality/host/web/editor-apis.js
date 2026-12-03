@@ -16,7 +16,8 @@
   });
   inspect('amd-jquery', () => new Promise((resolve, reject) => {
     if (typeof requirejs !== 'function') throw new Error('RequireJS missing');
-    requirejs(['vendor/jquery'], ($) => resolve({ version: $.fn.jquery, element: $('<p>').text('editor').text() }), reject);
+    requirejs.config({paths: {jquery: 'vendor/jquery'}});
+    requirejs(['jquery'], ($) => resolve({ version: $.fn.jquery, element: $('<p>').text('editor').text() }), reject);
     setTimeout(() => reject(new Error('AMD load exceeded 8000ms')), 8000);
   }));
   inspect('webcrypto-sha256', async () =>

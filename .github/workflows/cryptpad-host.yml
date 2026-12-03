@@ -54,6 +54,11 @@ jobs:
             grep -F 'EDITOR_REPLY null' "native-$run.log"
             grep -F 'EDITOR_REPLY http://acde.local' "native-$run.log"
             grep -F '"output":"saved sample text"' "native-$run.log"
+            grep -F 'EDITOR_API amd-jquery {"version":"3.6.0","element":"editor"}' "native-$run.log"
+            grep -F 'EDITOR_API nacl-secretbox {"roundtrip":true,"tamperRejected":true}' "native-$run.log"
+            grep -F 'EDITOR_API dedicated-worker "two windows"' "native-$run.log"
+            grep -F 'EDITOR_API wasm true' "native-$run.log"
+            grep -F 'EDITOR_API webcrypto-sha256 32' "native-$run.log"
           done
           grep -F '"previous":""' native-1.log
           grep -F '"previous":"persisted"' native-2.log

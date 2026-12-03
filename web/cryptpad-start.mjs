@@ -7,8 +7,8 @@ async function open() {
   if (!response.ok) throw Error('startup');
   const config = await response.text();
   if (!config.includes('http://acde.local') || !config.includes('cryptpad://editor')) throw Error('configuration');
+  document.querySelector('[role=status]').textContent = 'CryptPad service ready · 本地加密服务已就绪。此构建用于验证服务安装与重启。';
   console.info('CryptPad upstream configuration ready');
-  host.load('/', { history: 'replace' });
 }
 
 open().catch(error => {

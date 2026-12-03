@@ -1,6 +1,8 @@
 # CryptPad for Dopame OS
 
-此仓库将上游 CryptPad 服务和编辑器打成 Dopame 应用。当前已在 Windows 的普通浏览器服务测试中验证本项目生成的运行目录：注册、登录、云盘、富文本、表格和看板页面可加载；主站与沙箱配置为两个源，Netflux WebSocket 完成真实连接握手。上述检查尚不足以证明五项交互在 Dopame 窗口内通过。此前对独立上游安装进行的浏览器验收不计入本移植的成绩。
+当前主分支可在 Linux x86-64 上安装、离线启动和重启上游 CryptPad 2026.5.1 服务。2026 年 12 月 3 日，官方 acdev 2.0.7 构建及检查通过，在生成的包内先后启动两次实际服务，原生窗口也收到了配置。CI 另用两个独立 Netflux 客户端互传了上游签名密文。注册、登录、云盘、富文本、表格和看板六个原版 HTTP 页面可加载。原生编辑器和五项交互仍在验收中。[Linux 原生验证记录](https://github.com/0x00-Migration/app-cryptpad-sunjx3316-cell/actions/runs/47039291832)
+
+上轮原生窗口收到配置后跳回启动页，日志显示重复开启服务。本版改为显示已连接状态，并检查一次启动只建立一个工作进程。随包的浏览器视口在单独分支验证，以保留编辑器与账户之间的独立来源和内容安全策略。[编辑器实验分支](https://github.com/0x00-Migration/app-cryptpad-sunjx3316-cell/tree/codex/secure-renderer)
 
 ## 上游和许可证
 
@@ -27,7 +29,9 @@ acdev build --web-root web --out .acde
 acdev check .acde
 ```
 
-包生成后，可在安装相同版本 acdev 的 Linux 开发机上运行 `acdev runtime app "$PWD/.acde"`。要单独验证原版服务，使用 `node tools/preview.mjs`，访问终端输出的第一个本机网址。普通浏览器测试使用两个独立的回环源；其数据默认保存在项目的 `.test-data`。
+包生成后，可在安装相同版本 acdev 的 Linux 开发机上运行 `acdev runtime app "$PWD/.acde"`。也可在通过验证的工作流页面下载以 `package-` 开头的制品。解开 GitHub 外层 ZIP 后，将内层 `cryptpad-linux-x64.tar.gz` 解至空目录，并将该目录的绝对路径传给同一命令。tar 保留随包 Node 的可执行权限。首次启动会核验 ZIP 分卷的 SHA-256 并在应用私有目录安装服务，后续启动复用已经安装的版本。
+
+要用普通浏览器单独验证原版服务，运行 `node tools/preview.mjs`，访问终端输出的第一个本机网址。普通浏览器测试使用两个独立的回环源，数据默认保存在项目的 `.test-data`。
 
 ## 代码改动与工具
 

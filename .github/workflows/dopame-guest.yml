@@ -1,0 +1,44 @@
+name: Verify the official Dopame guest
+on:
+  push:
+    branches: [codex/secure-renderer]
+    paths: ['.github/workflows/dopame-guest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install the official SDK and QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf mesa-vulkan-drivers libgstreamer-plugins-base1.0-0 libpipewire-0.3-0t64
+          curl -fsSL https://pkgs.dopame.ai/acdev/install.sh | sh -s -- --version 2.0.7 --no-modify-path
+          echo "$HOME/.acdev/bin" >> "$GITHUB_PATH"
+      - name: Retrieve a verified Dopame OS disk image
+        run: |
+          df -h "$HOME"
+          acdev vm fetch --qcow2
+      - name: Boot and inspect the actual guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          acdev vm start --headless --audio none --3d off --wait 480
+          acdev vm login tester
+          acdev vm smoke
+          acdev vm run -- uname -a
+          acdev vm screenshot "$PWD/dopame-guest.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: official-guest
+          path: dopame-guest.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Shut down the temporary emulator
+        if: always()
+        run: acdev vm stop

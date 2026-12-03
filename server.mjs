@@ -26,7 +26,7 @@ function spawn() {
       for (let nl; (nl = buffer.indexOf('\n')) !== -1;) {
         const message = JSON.parse(buffer.slice(0, nl));
         buffer = buffer.slice(nl + 1);
-        if (message.op === 'ready') { readyResolve(); continue; }
+        if (message.op === 'ready') { console.info('CryptPad worker ready'); readyResolve(); continue; }
         const call = pending.get(message.id);
         if (!call) continue;
         if (message.op === 'netflux') {
@@ -44,12 +44,16 @@ function spawn() {
       }
     },
     error: fail,
-    stderr() { /* The upstream can print private onboarding data. */ },
+    stderr(chunk) {
+      // The worker may print private onboarding data. Retain only fixed error names.
+      const category = new TextDecoder().decode(chunk).match(/\b(ENOENT|EACCES|EPERM|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|TypeError|SyntaxError)\b/);
+      if (category) console.error('CryptPad worker error ' + category[1]);
+    },
   };
   const base = info.packageRoot.replace(/[\\/]$/, '') + '/backend';
   const executable = new URL(info.os === 'windows' || info.os === 'win32' ? './workers/windows-x64/node.exe' : './workers/linux-x64/node', import.meta.url);
   worker = spawnWorker(executable, [base + '/adapter/worker.mjs', base + '/runtime', info.dataDir, main, sandbox], events);
-  worker.exited.then(fail, fail);
+  worker.exited.then(result => { console.info('CryptPad worker exited ' + result.code); fail(); }, fail);
   return { worker, ready };
 }
 
@@ -60,11 +64,14 @@ export default {
     const url = new URL(request.url);
     const origin = requestOrigin(request);
     if (!origin) return new Response('Unknown CryptPad origin', { status: 403 });
-    if (!service) service = spawn();
-    const { worker, ready } = service;
     const id = ++nextId;
+    let phase = 'launch';
     try {
+      if (!service) { console.info('CryptPad starting local worker'); service = spawn(); }
+      const { worker, ready } = service;
+      phase = 'startup';
       await ready;
+      phase = 'request';
       const result = new Promise((resolve, reject) => pending.set(id, { resolve, reject, chunks: [] }));
       // Attach immediately in case a worker exits while writing an upload.
       result.catch(() => {});
@@ -104,6 +111,7 @@ export default {
       }
       await write(worker, { id, op: 'end' });
       const reply = await result;
+      phase = 'response';
       const outgoing = new Headers();
       for (const [name, value] of Object.entries(reply.headers)) {
         if (['connection', 'transfer-encoding', 'keep-alive'].includes(name)) continue;
@@ -116,8 +124,10 @@ export default {
         for (const chunk of reply.chunks) { bytes.set(chunk, offset); offset += chunk.length; }
       }
       return new Response(bytes, { status: reply.status, headers: outgoing });
-    } catch {
+    } catch (error) {
       pending.delete(id);
+      const category = ['Error', 'TypeError', 'SyntaxError', 'ReferenceError'].includes(error?.name) ? error.name : 'error';
+      console.error('CryptPad failed during ' + phase + ' (' + category + ')');
       return new Response('CryptPad is unavailable. Reopen this window to retry.', { status: 503 });
     }
   },

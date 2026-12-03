@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { info, spawnWorker, signal } from 'acde:backend';
+import { mainOrigin as main, editorOrigin as sandbox, requestOrigin } from './adapter/origins.mjs';
 
-const main = 'http://acde.local';
-const sandbox = 'http://localhost:3181';
 const pending = new Map();
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 let nextId = 0, service;
@@ -30,6 +29,11 @@ function spawn() {
         if (message.op === 'ready') { readyResolve(); continue; }
         const call = pending.get(message.id);
         if (!call) continue;
+        if (message.op === 'netflux') {
+          pending.delete(message.id);
+          call.resolve(message.reply);
+          continue;
+        }
         if (message.op === 'headers') { call.status = message.status; call.headers = message.headers; }
         if (message.op === 'body') call.chunks.push(decode(message.bytes));
         if (message.op === 'end' || message.op === 'error') {
@@ -54,7 +58,8 @@ function write(worker, message) { return worker.write(encoder.encode(JSON.string
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.origin !== main && url.origin !== sandbox) return new Response('Unknown CryptPad origin', { status: 403 });
+    const origin = requestOrigin(request);
+    if (!origin) return new Response('Unknown CryptPad origin', { status: 403 });
     if (!service) service = spawn();
     const { worker, ready } = service;
     const id = ++nextId;
@@ -68,7 +73,27 @@ export default {
       delete headers['transfer-encoding'];
       // Native fetch might auto-decompress while replaying a response.
       headers['accept-encoding'] = 'identity';
-      headers.host = url.host;
+      headers.host = new URL(origin).host;
+      delete headers['acde-scheme'];
+      if (url.pathname === '/api/dopame/netflux') {
+        if (request.method !== 'POST' || origin !== main) {
+          pending.delete(id);
+          return new Response(null, { status: 403 });
+        }
+        const body = await request.text();
+        if (body.length > 16 * 1024 * 1024) {
+          pending.delete(id);
+          return new Response(null, { status: 413 });
+        }
+        let payload;
+        try { payload = JSON.parse(body); } catch {
+          pending.delete(id);
+          return new Response(null, { status: 400 });
+        }
+        await write(worker, { id, op: 'netflux', headers, body: payload });
+        const { status, ...reply } = await result;
+        return Response.json(reply, { status, headers: { 'cache-control': 'no-store' } });
+      }
       await write(worker, { id, op: 'request', method: request.method, path: url.pathname + url.search, headers });
       if (!['GET', 'HEAD'].includes(request.method)) {
         const bytes = new Uint8Array(await request.arrayBuffer());

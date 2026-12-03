@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { startInstance } from './instance.mjs';
 import { upstreamRequest } from './http.mjs';
+import { createTransport } from './netflux.mjs';
 
 // acde spawns this executable as a package worker. Its stdout is exclusively IPC.
 const [assets, data, mainOrigin, sandboxOrigin] = process.argv.slice(2);
 const config = fileURLToPath(new URL('config.cjs', import.meta.url));
 const service = await startInstance({ assets, data: path.resolve(data), config, mainOrigin, sandboxOrigin });
+const transport = createTransport({ assets, endpoint: service.ws, mainOrigin });
 const requests = new Map();
 function send(message) { return process.stdout.write(JSON.stringify(message) + '\n'); }
 const input = createInterface({ input: process.stdin, terminal: false });
@@ -17,7 +19,12 @@ input.on('line', line => {
   try {
     message = JSON.parse(line);
     const { id, op } = message;
-    if (op === 'request') {
+    if (op === 'netflux') {
+      transport.dispatch(message.headers, message.body).then(
+        reply => send({ op: 'netflux', id, reply }),
+        () => send({ op: 'error', id }),
+      );
+    } else if (op === 'request') {
       const request = upstreamRequest(service.http, message.method, message.path, message.headers, response => {
         send({ op: 'headers', id, status: response.statusCode, headers: response.headers });
         response.on('data', chunk => {
@@ -42,6 +49,7 @@ let closing = false;
 const close = async () => {
   if (closing) return;
   closing = true;
+  transport.close();
   input.close();
   for (const req of requests.values()) req.destroy();
   await service.stop();

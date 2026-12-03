@@ -4,7 +4,7 @@
   "id": "cryptpad",
   "label": "CryptPad",
   "icon": "accessories-text-editor",
-  "entry": "/",
+  "entry": "cryptpad-start.html",
   "framework": "none",
   "backend": {
     "entry": "server.mjs",

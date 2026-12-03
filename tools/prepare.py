@@ -66,6 +66,21 @@ def install_node(stage, cache, target):
         (stage / "node").chmod(0o755)
 
 
+def adapt_netflux(service):
+    # The official release ships a generated worker bundle as well as the AMD
+    # build. Wrap only the pinned Netflux WebSocket factory in each artifact.
+    source = (ROOT / "adapter/browser-socket.mjs").read_text(encoding="utf8")
+    factory = source.replace("export function openCryptPadSocket", "function openCryptPadSocket")
+    for relative in ("www/common/worker.bundle.min.js", "www/components/netflux-websocket/netflux-client.js"):
+        file = service / relative
+        content = file.read_text(encoding="utf8")
+        old = "new globalThis.WebSocket("
+        if content.count(old) != 1:
+            raise ValueError(f"Unknown Netflux factory in {relative}")
+        file.write_text(";(function () {\n" + factory + "\n" +
+                        content.replace(old, "openCryptPadSocket(") + "\n}).call(globalThis);\n", encoding="utf8")
+
+
 def prepare(cache, target):
     head = run("git", "rev-parse", "HEAD", cwd=UPSTREAM, capture_output=True, text=True).stdout.strip()
     if head != PIN:
@@ -80,8 +95,8 @@ def prepare(cache, target):
         run("git", "archive", "--format=tar", "--output", archive, PIN, "--", "www", "customize.dist",
             "lib", "src", "config/config.example.js", "server.js", "package.json", "package-lock.json",
             "LICENSE", "LICENSES", "scripts", cwd=UPSTREAM)
-        # Windows cannot create Unix symlinks without developer privileges. Copy the
-        # referenced tracked file there; Linux packages preserve the upstream link.
+        # acdev packages accept regular assets. Export the linked upstream file
+        # identically on both targets, retaining its bytes and original license.
         with tarfile.open(archive) as source:
             members = source.getmembers()
             source.extractall(app, members=[m for m in members if not m.issym()], filter="data")
@@ -90,10 +105,7 @@ def prepare(cache, target):
                 target_file = (dest.parent / member.linkname).resolve()
                 if not target_file.is_relative_to(app):
                     raise ValueError(f"Unexpected external symlink: {member.name}")
-                if os.name == "nt":
-                    shutil.copyfile(target_file, dest)
-                else:
-                    dest.symlink_to(member.linkname)
+                shutil.copyfile(target_file, dest)
         archive.unlink()
         for patch in sorted((ROOT / "patches").glob("*.patch")):
             run("git", "apply", "--directory=" + app.relative_to(ROOT).as_posix(), patch)
@@ -103,7 +115,13 @@ def prepare(cache, target):
                    GIT_CONFIG_VALUE_1="git@github.com:")
         npm = "npm.cmd" if os.name == "nt" else "npm"
         run(npm, "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", cwd=app, env=env)
+        # npm's optional command shims are for development-time CLIs. Node
+        # resolves the original package entries directly in this application.
+        for shims in (app / "node_modules").rglob(".bin"):
+            if shims.is_dir() and shims.parent.name == "node_modules":
+                shutil.rmtree(shims)
         run("node", "scripts/copy-components.js", cwd=app)
+        adapt_netflux(app)
         for folder, version, repo, name, checksum in OFFICE:
             url = f"https://github.com/cryptpad/{repo}/releases/download/{version}/{name}"
             archive = download(cache, name, url, checksum, "sha512")

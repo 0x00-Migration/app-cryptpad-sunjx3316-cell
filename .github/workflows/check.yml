@@ -40,6 +40,25 @@ jobs:
       - run: acdev check --platform linux --web-root web
       - run: acdev build --web-root web --out .acde
       - run: acdev check .acde
+      - name: Start the assembled application in the native Linux runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ACDE_HEADLESS=1
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/cryptpad-run"
+          export XDG_DATA_HOME="$RUNNER_TEMP/cryptpad-data"
+          install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME"
+          acdev runtime app "$PWD/.acde" --seconds 20 --shot "$PWD/cryptpad-start.png" --shot-after 14000 2>&1 | tee cryptpad-start.log
+          grep -F 'CryptPad upstream configuration ready' cryptpad-start.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: native-startup
+          path: |
+            cryptpad-start.log
+            cryptpad-start.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Archive the installation directory with its executable worker
         run: |
           test -x .acde/backend/workers/linux-x64/node
